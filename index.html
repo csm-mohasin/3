@@ -2,29 +2,59 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>3D Scroll Website</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<title>CSM D54+ — ডুব</title>
+<meta name="description" content="স্ক্রল করুন — ফোনটি আকাশ থেকে পানিতে ঝাঁপ দেবে।">
 <style>
-  body{margin:0;font-family:system-ui,sans-serif;background:#0b0d14;color:#fff}
-  canvas{position:fixed;inset:0;pointer-events:none;z-index:2}
-  section{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:0 8vw}
+  :root{--bg:#0b0d14;--ink:#f3f6fb;--mut:#b9c6dc}
+  *{box-sizing:border-box}
+  html{background:var(--bg);-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Bengali","Li Alinur Nobin",sans-serif;color:var(--ink);background:transparent}
+  #scene{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;background:var(--bg)}
+  main{position:relative;z-index:2}
+  section{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:0 8vw;text-shadow:0 2px 22px rgba(4,8,20,.65)}
   section:nth-of-type(even){align-items:flex-end;text-align:right}
-  h1,h2{font-size:clamp(2rem,6vw,4.5rem);margin:0}
-  #msg{position:fixed;bottom:12px;left:12px;z-index:3}
+  h1,h2{font-size:clamp(2rem,6vw,4.5rem);margin:0;line-height:1.15}
+  p{max-width:34ch;font-size:clamp(1rem,2vw,1.2rem);color:var(--mut);line-height:1.7}
+  .dive{min-height:240vh;min-height:240svh;justify-content:flex-start;padding-top:18vh}
+  .dive p{margin-top:0}
+  #contact{align-items:center;text-align:center}
+  #contact p{margin-inline:auto}
+
+  #loader{position:fixed;inset:0;z-index:50;display:grid;place-items:center;align-content:center;gap:16px;background:var(--bg);color:var(--mut);transition:opacity .7s ease,visibility .7s}
+  #loader.done{opacity:0;visibility:hidden}
+  #loader p{margin:0;font-size:.95rem}
+  #loader .track{width:min(240px,60vw);height:3px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden}
+  #bar{display:block;height:100%;background:linear-gradient(90deg,#7fd6e6,#fff);transform:scaleX(.05);transform-origin:left;transition:transform .25s ease}
+
+  #depth{position:fixed;right:max(16px,env(safe-area-inset-right));top:50%;z-index:5;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;opacity:0;transition:opacity .6s ease;pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+  #depth.on{opacity:.9}
+  #depth i{display:block;width:1px;height:90px;background:linear-gradient(#fff,transparent)}
+  #depth b{font-size:1.5rem;font-weight:600}
+  #depth small{font-size:.7rem;letter-spacing:.08em;color:var(--mut)}
+  noscript{position:fixed;inset:auto 0 0;padding:12px;text-align:center;background:#000;z-index:60}
+  @media (prefers-reduced-motion:reduce){#loader{transition:none}}
 </style>
-<script type="importmap">
-{"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-}}
-</script>
 </head>
 <body>
-  <section><h1>স্বাগতম</h1><p>নিচে scroll করুন</p></section>
-  <section><h2>ডিজাইন</h2><p>এখানে আপনার লেখা</p></section>
-  <section><h2>ফিচার</h2><p>এখানে আপনার লেখা</p></section>
-  <section><h2>যোগাযোগ</h2><p>এখানে আপনার লেখা</p></section>
-  <div id="msg">লোড হচ্ছে...</div>
-  <script type="module" src="./main.js"></script>
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<div id="loader" role="status" aria-live="polite">
+  <div class="track"><span id="bar"></span></div>
+  <p>লোড হচ্ছে…</p>
+</div>
+
+<div id="depth" aria-hidden="true"><small>গভীরতা</small><i></i><b><span id="depth-num">০</span> মি</b></div>
+
+<main>
+  <section id="hero"><h1>স্বাগতম</h1><p>নিচে scroll করুন — ফোনটি আপনাকে একটা জায়গায় নিয়ে যাবে।</p></section>
+  <section id="design"><h2>ডিজাইন</h2><p>এখানে আপনার লেখা</p></section>
+  <section id="features"><h2>ফিচার</h2><p>এখানে আপনার লেখা</p></section>
+  <section class="dive" id="dive"><h2>…আর তারপর ঝাঁপ।</h2></section>
+  <section id="contact"><h2>যোগাযোগ</h2><p>এখানে আপনার লেখা</p></section>
+</main>
+<noscript>এই পেজটি দেখতে JavaScript দরকার।</noscript>
+<script type="module" src="./main.js"></script>
 </body>
 </html>

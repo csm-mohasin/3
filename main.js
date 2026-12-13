@@ -326,6 +326,52 @@ void main(){
   o = vec4(tone(col), 1.);
 }`);
 
+/* small water plants that sprout on the phone once it has rested on the seabed */
+const plantProg = program(`#version 300 es
+uniform mat4 uVP; uniform mat3 uR; uniform vec3 uPos; uniform float uS, uT, uGrow; uniform vec3 uCam;
+out float vT; out float vId; out float vH; out vec3 vW;
+float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+void main(){
+  const int SEG = 7;
+  int seg = gl_VertexID >> 1; float side = float(gl_VertexID & 1) * 2. - 1.;
+  float id = float(gl_InstanceID);
+  float t = float(seg) / float(SEG);
+  /* where on the phone this blade is rooted (phone-local metres) */
+  float a = h1(id + .1), b = h1(id + 7.3), c = h1(id + 13.7), d = h1(id + 21.9);
+  vec3 lp, ln;
+  if(a < .55){ lp = vec3((b - .5) * .046, (c - .5) * .130, .0078); ln = vec3(0., 0., 1.); }
+  else if(a < .75){ lp = vec3((b - .5) * .046, (c - .5) * .130, -.0078); ln = vec3(0., 0., -1.); }
+  else if(a < .9){ float sx = b < .5 ? -1. : 1.; lp = vec3(sx * .0258, (c - .5) * .13, (d - .5) * .012); ln = vec3(sx, 0., 0.); }
+  else { float sy = b < .5 ? -1. : 1.; lp = vec3((c - .5) * .046, sy * .0712, (d - .5) * .012); ln = vec3(0., sy, 0.); }
+  vec3 base = uPos + uR * (lp * uS);
+  vec3 nw = normalize(uR * ln);
+  vec3 dir = normalize(nw * .55 + vec3(0., 1., 0.) * .95 + vec3(h1(id + 3.) - .5, 0., h1(id + 5.) - .5) * .5);
+  /* staggered, springy growth */
+  float delay = h1(id + 31.) * .78;
+  float g = clamp((uGrow - delay) / .22, 0., 1.);
+  g = 1. - pow(1. - g, 3.); g *= 1. + .08 * sin(g * 3.14159);
+  float len = (.08 + .12 * h1(id + 41.)) * g;
+  float sw = sin(uT * (1.1 + h1(id) * .8) + id * 1.7 + t * 2.4);
+  vec3 sideAx = normalize(cross(dir, vec3(0., 0., 1.)) + vec3(.001));
+  vec3 p = base + dir * (len * t) + sideAx * (sw * .14 * len * t * t) + vec3(0., -.05, 0.) * len * t * t;
+  vec3 toCam = normalize(uCam - p);
+  vec3 rib = normalize(cross(dir, toCam) + vec3(.0001));
+  float w = (.008 + .006 * h1(id + 51.)) * (1. - t * .9) * step(.001, g);
+  p += rib * side * w;
+  vW = p; vT = t; vId = id; vH = h1(id + 61.);
+  gl_Position = uVP * vec4(p, 1.);
+}`, COMMON + `
+in float vT; in float vId; in float vH; in vec3 vW; out vec4 o;
+void main(){
+  vec3 deep = vec3(.03,.16,.07), lite = vec3(.35,.78,.22);
+  vec3 col = mix(deep, lite, smoothstep(0., 1., vT));
+  col = mix(col, vec3(.85,.78,.28), step(.86, vH) * smoothstep(.55, 1., vT));   /* a few yellowish tips */
+  float cs = caustic(vW.xz * .16, uT * .5 + 11.);
+  col *= .45 + .9 * cs + .35 * vT;
+  col = applyWater(col, vW);
+  o = vec4(tone(col), 1.);
+}`);
+
 /* splash droplets, mist, bubbles, marine snow */
 const sprProg = program(`#version 300 es
 in vec3 aPos; in vec3 aD;   // size, alpha, type
@@ -535,7 +581,7 @@ function splash(x, z, power) {
 function stepParticles(dt, camY, phoneY, phoneVy, powerNow) {
   /* wake bubbles while the phone is sinking, a slow trickle when it rests */
   if (phoneY < .3) {
-    const rate = Math.abs(phoneVy) > .8 ? 38 * clamp(Math.abs(phoneVy) / 8, .3, 1.2) : 3;
+    const rate = Math.abs(phoneVy) > .8 ? 38 * clamp(Math.abs(phoneVy) / 8, .3, 1.2) : (restT < 5 ? 3 : restT < 9 ? 18 : 0);
     spawnAcc += rate * dt;
     while (spawnAcc >= 1) {
       spawnAcc -= 1;
@@ -581,7 +627,7 @@ function stepParticles(dt, camY, phoneY, phoneVy, powerNow) {
     }
   }
 }
-let spawnAcc = 0, snowN = 0;
+let spawnAcc = 0, snowN = 0, restT = 0, grow = 0;
 
 /* ───────────── matrices ───────────── */
 function proj(fov, aspect, near, far, shift) {
@@ -656,6 +702,10 @@ function frame(now) {
   lastPY = phoneY;
   /* wake ripples while it plunges */
   if (phoneY < NOSE && phoneY > -5 && vySm < -1.5 && Math.floor(T * 5) !== Math.floor((T - dt) * 5)) ripple(phoneX, 0, .22);
+  /* resting on the seabed: 5 s later plants start sprouting for 4 s, then everything calms down */
+  if (p > .985 && Math.abs(vySm) < .6) restT += dt; else if (p < .97) restT = 0;
+  const gTarget = clamp((restT - 5) / 4, 0, 1);
+  grow = gTarget > grow ? gTarget : grow + (gTarget - grow) * Math.min(1, dt * 4);
   stepParticles(dt, camY, phoneY, vySm, 0);
   shake *= Math.exp(-dt * 4.5);
 
@@ -711,6 +761,13 @@ function frame(now) {
         if (m.em) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m.em); }
       }
       gl.drawElements(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, d.first * 4);
+    }
+    if (grow > .002) {
+      gl.useProgram(plantProg);
+      gl.uniformMatrix4fv(plantProg.u('uVP'), false, VP); gl.uniformMatrix3fv(plantProg.u('uR'), false, tr3(R));
+      gl.uniform3f(plantProg.u('uPos'), phoneX, phoneY, 0); gl.uniform1f(plantProg.u('uS'), PHONE_H / .1413);
+      gl.uniform1f(plantProg.u('uT'), T); gl.uniform1f(plantProg.u('uGrow'), grow); gl.uniform3fv(plantProg.u('uCam'), cam);
+      gl.bindVertexArray(emptyVAO); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 16, 450);
     }
   }
 
